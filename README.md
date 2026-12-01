@@ -2,12 +2,14 @@
 
 A ready-to-run demonstration of the **AppJars Email Manager** — an AppJar that adds e-mail
 management to a Vaadin Flow application: composing messages with recipients, CC and BCC, an HTML or
-plain-text body and attachments, holding them in a send queue, delivering them over SMTP, and
-keeping a full audit trail of every delivery attempt.
+plain-text body and attachments, filling them from reusable templates with named placeholders,
+holding them in a send queue, delivering them over SMTP, and keeping a full audit trail of every
+delivery attempt.
 
 It runs entirely on your machine on a file-based H2 database, with **no login and nothing to
-configure**. The e-mail list arrives pre-populated with sample messages in every delivery state, so
-every feature is one click away the moment the application starts.
+configure**. The e-mail list arrives pre-populated with sample messages in every delivery state, and
+the template list with templates ready to apply, so every feature is one click away the moment the
+application starts.
 
 The demo opens on a public landing page that summarizes the features and offers a **guided tour** of
 the e-mail view.
@@ -31,9 +33,23 @@ action:
 | **Send failed** | 2 | Carry a captured failure reason you can inspect with **Show error details**, then retry |
 
 
-The sample set lives in
-[`EmailGenerator`](src/main/java/com/appjars/emailmanager/demo/util/EmailGenerator.java) if you want
-to change what gets seeded.
+It also seeds three templates, again only when the template list is empty:
+
+| Template | What it demonstrates |
+|---|---|
+| **Order shipped** | A plain-text template with two required placeholders and an optional one |
+| **Welcome** | An HTML template, edited in the visual editor, mixing its own placeholders with the demo's company ones |
+| **Spring sale** | An inactive template: listed, but not offered when composing |
+
+The templates use `{{companyName}}` and `{{supportEmail}}` without declaring them: the demo publishes
+them for every template through a `PlaceholderCatalog` bean,
+[`CompanyPlaceholders`](src/main/java/com/appjars/emailmanager/demo/CompanyPlaceholders.java), so they
+appear in the editor's palette under *Company*.
+
+The sample sets live in
+[`EmailGenerator`](src/main/java/com/appjars/emailmanager/demo/util/EmailGenerator.java) and
+[`TemplateGenerator`](src/main/java/com/appjars/emailmanager/demo/util/TemplateGenerator.java) if you
+want to change what gets seeded.
 
 ---
 
@@ -97,7 +113,12 @@ behind a button.
 **Create** opens the compose dialog, where everything an e-mail needs is set in one place: the
 **From** address (picked from the configured senders), the **Recipients**, **Carbon copy** and
 **Blind carbon copy** lists, the **Subject** and **Body**, a **Send as HTML** toggle that switches
-the body from plain text to HTML, and **Attachments** you upload and can remove again.
+the body from a plain text area to a visual HTML editor with a *Source* tab, and **Attachments** you
+upload and can remove again.
+
+**Apply template** fills the subject, body and HTML flag from one of the active templates. It asks
+for a value for every placeholder the template uses, with the sample value as a hint; a required one
+cannot be left empty. The e-mail keeps no link to the template, so it can be edited freely afterwards.
 
 Saving stores the e-mail as *Created* — sending is a separate, deliberate action on the list.
 
@@ -107,13 +128,28 @@ Each row carries an actions menu; which options it offers depends on the e-mail'
 
 | Action | What it does |
 |---|---|
-| **View** | Opens the e-mail read-only |
+| **View** | Opens the e-mail read-only, with an HTML body rendered as the recipient sees it |
 | **Send now** | Sends it immediately |
 | **Add to queue** / **Remove from send queue** | Hands it to the background sender, or takes it back |
 | **Edit Email** | Changes any of its fields |
 | **Delete** | Removes the e-mail, after a confirmation |
 | **Show error details** | Inspects the captured failure reason *(failed e-mails only)* |
 | **Preview HTML** | Renders an HTML body as the recipient will see it *(HTML e-mails only)* |
+
+### Templates
+
+The **Templates** view lists every template with its description, language, status and placeholder
+count, and filters them by name, description or status. **Create** or a row's **Edit** opens the
+template editor:
+
+- the **body**, edited visually or as source for an HTML template, with a live preview that can sit
+  beside the editor;
+- the **placeholder palette**, which inserts a `{{name}}` token with one click, shows how often each
+  one is used, and lists both the template's own placeholders and the demo's *Company* ones;
+- **Add placeholder**, to declare a new one with a label, a sample value, and whether it is required.
+
+A row also offers **View**, which opens the template on its preview, **Duplicate** and **Delete**.
+Only active templates are offered by *Apply template* in the compose dialog.
 
 ### The delivery queue
 
@@ -133,7 +169,7 @@ a row's actions menu along the way so you see them as a user does:
 | **Delivery status** | What each of the four status badges means |
 | **Search & filter** | Filtering by address, subject or status |
 | **Compose a new e-mail** | The button that opens the dialog — the tour continues inside it |
-| **The compose dialog** | From, recipients, subject and body, the *Send as HTML* toggle, attachments and Save |
+| **The compose dialog** | From, recipients, subject and body, the *Send as HTML* toggle, attachments, *Apply template* and Save |
 | **Per-row actions** | Every action a row can offer, and when it offers it |
 | **Free mode** | The daily send quota and the *Emails sent today* counter |
 
@@ -178,21 +214,26 @@ STARTTLS back on.
 | `com.appjars.emailmanager.from` | Sender addresses offered in the compose dialog. One address makes the field read-only; several turn it into a picker | `example@example.com` |
 | `email.task.cronexpression` | How often the background sender drains the queue | `0/10 * * * * *` (every 10s) |
 
-### Email Manager defaults left untouched
+### Email Manager defaults
 
-Not set by the demo, listed because they shape what the compose dialog accepts:
+Set to their AppJar defaults, listed because they shape the routes and what the compose dialog and
+the template editor accept:
 
 | Property | What it configures | AppJar default |
 |---|---|---|
 | `com.appjars.emailmanager.url.views.emailcrudview` | Route the e-mail list is registered under | `em/list` |
+| `com.appjars.emailmanager.url.views.templatecrudview` | Route the template list is registered under | `em/templates` |
 | `com.appjars.emailmanager.attachments.max-size` | Largest attachment accepted, in bytes | `26214400` (25 MB) |
 | `com.appjars.emailmanager.attachments.max-files` | Attachments accepted per e-mail | `5` |
 | `com.appjars.emailmanager.attachments.accepted-types` | Allow-list of attachment content types; empty accepts any | common document, image and archive types |
+| `com.appjars.emailmanager.templates.max-body-size` | Largest template body accepted, in characters | `262144` (256 KB) |
+| `com.appjars.emailmanager.templates.max-rendered-size` | Largest rendered template output, in characters | `1048576` (1 MB) |
+| `com.appjars.emailmanager.templates.locales` | Language tags offered in the template editor; empty offers only the default variant | *empty* |
 
 ### Database
 
 The demo uses a file-based H2 database under `data/`, so what you compose survives a restart. Delete
-that folder to start over from the seeded sample set.
+that folder to start over from the seeded sample sets.
 
 | Property | What it configures | Value in this demo |
 |---|---|---|
