@@ -189,7 +189,7 @@ else.
 All configuration lives in
 [`src/main/resources/application.properties`](src/main/resources/application.properties). Every
 AppJar property is documented in the
-[Email Manager README](https://github.com/AppJars/email-manager#configurable-properties).
+[Email Manager getting started guide](https://docs.appjars.com/email-manager/getting-started/#configure-application-properties).
 
 ### Mail sender
 
